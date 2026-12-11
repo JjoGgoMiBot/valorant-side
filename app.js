@@ -291,18 +291,19 @@
       $('lobby').classList.remove('hidden'); $('room').classList.add('hidden');
       return;
     }
-    if (hk) { // 호스트 링크: 키 확인 후 주소창에서 키만 지움 (#host 로 남겨서 방 만들기 화면)
-      history.replaceState(null, '', location.pathname + '#host');
+    if (hk) { // 호스트 링크: 키만 저장하고 주소창은 기본 주소로 (최신 방 관전 · 방 만들기는 버튼으로만)
+      history.replaceState(null, '', location.pathname);
       loadHostKey(hk).then(k => { if (k) { hostKey = k; ls.set('vs_hostkey', hk); } else alert('호스트 링크가 올바르지 않아요'); enter(); });
       return;
     }
-    if (hostQ && hostKey) { // 호스트: 방 만들기 화면
+    if (location.hash === '#newroom' && hostKey) { // 호스트가 ➕ 방 만들기 버튼을 눌렀을 때만 방 만들기 화면
       hostMode = true; stopFollow();
       room = null; if (client) { try { client.end(true); } catch {} client = null; }
       $('lobby').classList.remove('hidden'); $('room').classList.add('hidden');
       return;
     }
-    if (!r) { // 기본 주소: 최신 방 자동 관전 (호스트는 방이 없으면 방 만들기)
+    if (!r) { // 기본 주소(#host 포함): 호스트도 최신 방 자동 관전 · 방 만들기로 넘어가지 않음
+      if (location.hash) history.replaceState(null, '', location.pathname);
       hostMode = !!hostKey;
       startFollow();
       if (!room) {

@@ -431,7 +431,7 @@
   </div>
 
   <!-- 로비 -->
-  <section class="panel" id="lobby">
+  <section class="panel hidden" id="lobby">
     <div class="panel-head"><div><span class="section-index">01 / CREATE ROOM</span><h2>방 만들기</h2></div><span class="panel-tag">REAL-TIME</span></div>
     <div class="row">
       <div><label for="initA">A팀 이름</label><input type="text" id="initA" value="A팀" maxlength="20"></div>
@@ -468,7 +468,7 @@
       <span class="rm-code">ROOM<b id="rmCode"></b></span>
       <span id="rmConn" class="rm-conn">연결 중…</span>
       <button type="button" class="btn ghost mini" id="castWideBtn">📺 중계 화면만 크게</button>
-      <a class="btn ghost mini hidden" id="hostNewBtn" href="#host" title="호스트 전용">➕ 방 만들기</a>
+      <a class="btn ghost mini hidden" id="hostNewBtn" href="#newroom" title="호스트 전용">➕ 방 만들기</a>
       <div class="rm-nick"><label for="nick">내 닉네임</label><input type="text" id="nick" maxlength="16"><button type="button" class="btn ghost snd" id="sndBtn" aria-label="효과음 켜기/끄기" title="효과음">🔊</button></div>
     </div>
     <details id="admPanel" class="adm-panel hidden">
@@ -630,6 +630,6 @@
   <footer><span>팬 제작 · Riot Games와 관련 없음</span><span>실시간: 공개 MQTT</span></footer>
 </div>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>
