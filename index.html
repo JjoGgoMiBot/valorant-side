@@ -355,6 +355,58 @@
   }
   @media(max-width:400px){.masthead{flex-wrap:wrap;gap:8px}.mast-meta{font-size:10px;letter-spacing:1px}.arena-topline{flex-wrap:wrap;gap:6px}.side-pick .btn{padding:14px 8px;font-size:14px}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  /* 관전자 중계 화면 (VCT 중계 느낌) · 간격 4/8/16/24 · 글자 11/13/16/28/40 */
+  .cast{margin-bottom:16px}
+  body.cast .hero,body.cast .slots,body.cast #myRole,body.cast .ban-head{display:none}
+  body:not(.cast) #castWideBtn{display:none}
+  body.cast.cast-wide .side-col{display:none}
+  body.cast.cast-wide .layout{grid-template-columns:minmax(0,1fr)}
+  .cast-bar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);height:72px;filter:drop-shadow(0 8px 16px #0009)}
+  .cast-team{position:relative;display:flex;align-items:center;gap:16px;min-width:0;padding:0 24px;overflow:hidden}
+  .cast-team.A{background:linear-gradient(90deg,var(--atk) 0 8px,#3a1018 8px,#6b1a25);clip-path:polygon(0 0,100% 0,100% 100%,24px 100%,0 calc(100% - 24px))}
+  .cast-team.B{flex-direction:row-reverse;text-align:right;background:linear-gradient(270deg,var(--def) 0 8px,#082824 8px,#0f5047);clip-path:polygon(0 0,100% 0,100% calc(100% - 24px),calc(100% - 24px) 100%,0 100%)}
+  .cast-code{flex:none;font:800 40px/1 var(--display);color:#ffffff38}
+  .cast-id{display:flex;flex-direction:column;flex:1;min-width:0}
+  .cast-id b{font:800 28px/1.1 var(--display);letter-spacing:1px;color:#fff;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cast-id small{font-size:11px;color:#ffffffc0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cast-flag{flex:none;padding:4px 8px;font:800 11px "Noto Sans KR",sans-serif;color:#1a1305;background:#ffd166}
+  .cast-flag:empty{display:none}
+  .cast-team.turn::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:#ffd166;animation:castpulse 1.4s ease-in-out infinite}
+  .cast-mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:176px;padding:0 24px;background:#0a0f14;border-top:2px solid #ffd166}
+  .cast-mid b{font:800 16px/1 var(--display);letter-spacing:3px;color:#fff;white-space:nowrap}
+  .cast-mid small{font:700 11px/1 var(--display);letter-spacing:2px;color:var(--muted);white-space:nowrap}
+  .cast-live{display:flex;align-items:center;gap:4px;font:800 11px/1 var(--display);letter-spacing:2px;color:var(--atk)}
+  .cast-live i{width:8px;height:8px;border-radius:50%;background:var(--atk);animation:castpulse 1.4s ease-in-out infinite}
+  .cast-veto{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-top:8px;min-height:32px}
+  .cast-log{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+  .cast-log.B{justify-content:flex-end}
+  .cast-chip{display:flex;align-items:center;gap:4px;height:24px;padding:0 8px;border:1px solid var(--line);background:#0d161e;font-size:11px;font-weight:700;color:#e2e8ec}
+  .cast-chip em{font:800 11px var(--display);font-style:normal;letter-spacing:1px}
+  .cast-chip.ban{color:#9aa9b5}.cast-chip.ban span{text-decoration:line-through}
+  .cast-log.A .cast-chip.ban em{color:#ff8a94}.cast-log.B .cast-chip.ban em{color:#7fe6d3}
+  .cast-chip.pick{border-color:#ffd16699;background:#ffd16614}.cast-chip.pick em{color:#ffd166}
+  .cast-now{display:flex;align-items:center;justify-content:center;gap:8px;min-width:176px;min-height:32px;padding:4px 16px;border:1px solid var(--line);background:#0a0f14d9;font-size:13px;font-weight:700;color:#e2e8ec;white-space:nowrap}
+  .cast-now:empty{visibility:hidden}
+  .cast-now .clk{font:800 16px var(--display);color:#ffd166}
+  .cast-now .clk.low{color:var(--atk)}
+  .cast-now .clk:empty{display:none}
+  @keyframes castpulse{50%{opacity:.35}}
+  @media(max-width:650px){
+    .cast-bar{height:56px}
+    .cast-team{gap:8px;padding:0 12px}
+    .cast-code{display:none}
+    .cast-id b{font-size:16px}
+    .cast-team,.cast-team.B{flex-direction:column;justify-content:center;gap:4px}
+    .cast-team.A{align-items:flex-start}
+    .cast-team.B{align-items:flex-end}
+    .cast-id{flex:none;max-width:100%}
+    .cast-id small{display:none}
+    .cast-flag{padding:0 4px;line-height:16px}
+    .cast-mid{min-width:88px;padding:0 8px}
+    .cast-mid b{font-size:11px;letter-spacing:1px}
+    .cast-veto{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .cast-now{grid-column:1/-1;grid-row:1;white-space:normal}
+  }
 </style>
 </head>
 <body>
@@ -406,6 +458,7 @@
     <div class="rm-head">
       <span class="rm-code">ROOM<b id="rmCode"></b></span>
       <span id="rmConn" class="rm-conn">연결 중…</span>
+      <button type="button" class="btn ghost mini" id="castWideBtn">📺 중계 화면만 크게</button>
       <a class="btn ghost mini hidden" id="hostNewBtn" href="#host" title="호스트 전용">➕ 방 만들기</a>
       <div class="rm-nick"><label for="nick">내 닉네임</label><input type="text" id="nick" maxlength="16"><button type="button" class="btn ghost snd" id="sndBtn" aria-label="효과음 켜기/끄기" title="효과음">🔊</button></div>
     </div>
@@ -466,6 +519,19 @@
         <button class="btn" id="admApply">설정 적용</button>
       </details>
     </details>
+
+    <div class="cast hidden" id="cast" aria-label="중계 화면">
+      <div class="cast-bar">
+        <div class="cast-team A" id="cTeamA"><span class="cast-code">A</span><div class="cast-id"><b id="cNameA"></b><small id="cCapA"></small></div><span class="cast-flag" id="cFlagA"></span></div>
+        <div class="cast-mid"><span class="cast-live"><i aria-hidden="true"></i>LIVE</span><b id="cPhase">MATCH SETUP</b><small id="cMeta"></small></div>
+        <div class="cast-team B" id="cTeamB"><span class="cast-code">B</span><div class="cast-id"><b id="cNameB"></b><small id="cCapB"></small></div><span class="cast-flag" id="cFlagB"></span></div>
+      </div>
+      <div class="cast-veto">
+        <div class="cast-log A" id="cLogA"></div>
+        <div class="cast-now" id="cNow" aria-live="polite"></div>
+        <div class="cast-log B" id="cLogB"></div>
+      </div>
+    </div>
 
     <div class="layout">
       <div>
@@ -555,6 +621,6 @@
   <footer><span>팬 제작 · Riot Games와 관련 없음</span><span>실시간: 공개 MQTT</span></footer>
 </div>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>

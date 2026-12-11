@@ -20,7 +20,7 @@ const storage = () => {
 };
 const location = { hash: '#room=smoke1', pathname: '/valorant-side/',
   protocol: 'https:', hostname: 'jjoggomibot.github.io', origin: 'https://jjoggomibot.github.io' };
-const document = { title: '내전 테스트', activeElement: null,
+const document = { title: '내전 테스트', activeElement: null, body: { classList: { add() {}, remove() {}, toggle() {} } },
   getElementById: element, querySelectorAll: () => [],
   querySelector: () => ({ value: 'ban' }), addEventListener() {} };
 const window = { sessionStorage: storage(), localStorage: storage(), addEventListener() {} };
@@ -33,5 +33,6 @@ vm.runInNewContext(fs.readFileSync(process.argv[2] || require('node:path').join(
 setTimeout(() => {
   assert.equal(element('myRole').textContent, '👀 관전 중');
   assert.equal(element('rmCode').textContent, 'SMOKE1');
+  assert.equal(element('cPhase').textContent, 'ROCK PAPER SCISSORS');  // 관전자는 중계 화면
   console.log('Room spectator startup passed without network access');
 }, 100);

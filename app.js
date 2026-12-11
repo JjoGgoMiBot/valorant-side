@@ -542,6 +542,7 @@
     $('banClock').textContent = sec + 's';
     $('banClock').classList.toggle('low', sec <= 5);
     $('banBar').style.width = Math.max(0, Math.min(100, left / (meta.timer * 10))) + '%';
+    castClock();
     const mine = mySide() === st.s;
     if (mine && sec <= 5 && sec > 0 && S.lastWarn !== sec) { S.lastWarn = sec; Sfx.warn(); }
     if (mine && left < -300) {
@@ -1158,8 +1159,55 @@
       document.querySelectorAll('[data-force]').forEach(b => (b.disabled = !!(R || S.force)));
     }
     $('reacts').classList.toggle('hidden', !!(meta && meta.noReact));
-    renderPeople(); renderChat();
+    renderPeople(); renderChat(); renderCast();
   }
+
+  // ---------- 관전자 중계 화면 (VCT 중계 느낌): 팀장·팀원·관리자 화면은 그대로 ----------
+  const isViewer = () => !!room && !mySide() && !myCap && !isAdmin() && !myTeam;
+  function castClock() {
+    const el = $('cClock'), st = curStep();
+    if (!el) return;
+    if (!st || !meta || !meta.timer) { el.textContent = ''; return; }
+    const sec = Math.max(0, Math.ceil((meta.timer * 1000 - (Date.now() - banTurnStart())) / 1000));
+    el.textContent = sec + 's';
+    el.classList.toggle('low', sec <= 5);
+  }
+  function renderCast() {
+    const on = isViewer();
+    if (document.body) document.body.classList.toggle('cast', on);
+    $('cast').classList.toggle('hidden', !on);
+    if (!on) return;
+    const R = S.res, ban = isBan(), cs = curStep(), done = matchDone();
+    SIDES.forEach(s => {
+      $('cName' + s).textContent = teamName(s);
+      $('cCap' + s).textContent = S.claim[s] ? `팀장 ${capName(s) || '입장'}` : '팀장 대기';
+      $('cFlag' + s).textContent = R ? (R.winner === s ? (ban ? '선택권' : '진영 선택') : '') : S.commit[s] ? '준비 완료' : '';
+      const turn = !done && (cs ? cs.s === s
+        : R && !ban ? (S.rolled ? R.winner === s && !S.side : R.loser === s && !S.roll)
+        : !R && !!(S.claim.A && S.claim.B) && !S.commit[s]);
+      $('cTeam' + s).classList.toggle('turn', !!turn);
+      const chips = ban ? S.veto.filter(v => v.a !== 'side' && v.s === s)
+        .map(v => `<span class="cast-chip ${v.a}"><em>${v.a === 'ban' ? 'BAN' : 'PICK'}</em><span>${esc(v.m)}</span></span>`).join('') : '';
+      if ($('cLog' + s).innerHTML !== chips) $('cLog' + s).innerHTML = chips;
+    });
+    $('cPhase').textContent = !R ? 'ROCK PAPER SCISSORS' : done ? 'MATCH READY' : ban ? 'MAP VETO' : 'MAP ROULETTE';
+    $('cMeta').textContent = S.round ? `GAME ${S.n}${ban ? ` · BO${fmtEff()}` : ''}` : 'STANDBY';
+    let now = '';
+    if (cs) {
+      const g = cs.a === 'side' ? S.games[cs.g] : null;
+      const what = cs.a === 'side' ? `${g ? esc(g.map) + ' ' : ''}진영 선택` : cs.a === 'pick' ? `G${cs.g + 1} 맵 픽` : '맵 밴';
+      now = `<span class="${cs.s === 'A' ? 'atkc' : 'defc'}">${esc(teamName(cs.s))}</span><span>${what}</span><span class="clk" id="cClock"></span>`;
+    } else if (done) now = `🗺️ ${ban ? S.games.map(g => esc(g.map)).join(' → ') : esc(S.mapName || '')}`;
+    if ($('cNow').dataset.html !== now) { $('cNow').dataset.html = now; $('cNow').innerHTML = now; }
+    castClock();
+  }
+  // 방송 화면처럼 채팅·참여자 칸을 숨기고 중계 화면만 크게 (관전자 전용, 이 브라우저에 기억)
+  const castWide = on => {
+    if (document.body) document.body.classList.toggle('cast-wide', on);
+    $('castWideBtn').textContent = on ? '💬 채팅 같이 보기' : '📺 중계 화면만 크게';
+  };
+  castWide(ls.get('vs_castwide') === '1');
+  $('castWideBtn').onclick = () => { const on = ls.get('vs_castwide') !== '1'; ls.set('vs_castwide', on ? '1' : '0'); castWide(on); };
 
   function renderPeople() {
     if (!room) return;
