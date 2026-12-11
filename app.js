@@ -188,14 +188,42 @@
     return JSON.stringify(d);
   }
   const liveOk = async d => { try { return await crypto.subtle.verify(ECS, await pubKeyP, unb64(d.sig), liveMsg(d)); } catch { return false; } };
+  // 공개 브로커 두 곳에 동시에 붙음: 보내기는 양쪽 모두, 받기는 같은 메시지를 한 번만.
+  // 한 곳이 끊기거나 retained 를 보관하지 않아도(2026-12 emqx 가 그랬음) 다른 곳으로 방 상태를 받음.
+  function muxConnect(idPre, extra) {
+    const hs = { connect: [], reconnect: [], offline: [], message: [], error: [] }, subs = new Map(), seen = new Map();
+    const emit = (ev, ...a) => hs[ev].forEach(f => f(...a));
+    const cs = BROKERS.map(u => window.mqtt.connect(u, { clientId: idPre + hex(2), clean: true, connectTimeout: 6000, reconnectPeriod: 3000, ...extra }));
+    const m = {
+      get connected() { return cs.some(c => c.connected); },
+      on(ev, f) { (hs[ev] || (hs[ev] = [])).push(f); return m; },
+      subscribe(t, o) { subs.set(t, o); cs.forEach(c => { if (c.connected) c.subscribe(t, o); }); },
+      publish(t, p, o) { cs.forEach(c => { try { c.publish(t, p, o); } catch {} }); }, // 끊긴 쪽은 mqtt.js 가 쌓아 뒀다 다시 붙으면 보냄
+      end(f) { cs.forEach(c => { try { c.end(f); } catch {} }); },
+    };
+    cs.forEach(c => {
+      c.on('connect', () => { subs.forEach((o, t) => c.subscribe(t, o)); emit('connect'); });
+      c.on('reconnect', () => { if (!m.connected) emit('reconnect'); });
+      c.on('offline', () => { if (!m.connected) emit('offline'); });
+      c.on('error', e => emit('error', e));
+      c.on('message', (t, b, pk) => {
+        const k = t + '\n' + b.toString(), now = Date.now();
+        if (seen.has(k) && now - seen.get(k) < 15000) return; // 다른 브로커에서 온 같은 메시지
+        seen.set(k, now);
+        if (seen.size > 600) for (const [x, v] of seen) { if (now - v > 15000) seen.delete(x); }
+        emit('message', t, b, pk);
+      });
+    });
+    return m;
+  }
   let follow = null, followOn = false, liveT = 0;
-  function startFollow(i = 0) {
-    if (followOn && follow && i === 0) return;
+  function startFollow() {
+    if (followOn && follow) return;
     stopFollow(); followOn = true;
     if (!window.mqtt) return;
-    const c = window.mqtt.connect(BROKERS[i % BROKERS.length], { clientId: 'vsf_' + cid + '_' + hex(2), clean: true, connectTimeout: 6000, reconnectPeriod: 3000 });
-    follow = c; let ok = false;
-    c.on('connect', () => { ok = true; c.subscribe(LIVE_T, { qos: 1 }); });
+    const c = muxConnect('vsf_' + cid + '_');
+    follow = c;
+    c.on('connect', () => { c.subscribe(LIVE_T, { qos: 1 }); });
     c.on('error', () => {});
     c.on('message', async (t, b) => {
       if (follow !== c) return;
@@ -205,7 +233,6 @@
       liveT = d.t;
       if (d.room !== room && !pendingCreate) { myCap = null; join(d.room); }
     });
-    setTimeout(() => { if (!ok && follow === c && i + 1 < BROKERS.length) startFollow(i + 1); }, 7000);
   }
   function stopFollow() { if (follow) { try { follow.end(true); } catch {} } follow = null; followOn = false; }
 
@@ -218,7 +245,7 @@
   let people = {};   // cid -> { name, t, tm }
   let H = [];        // 이 방의 경기 기록
   let S = fresh(null);
-  let buffered = [];
+  let buffered = [], metaWait = [];
   function fresh(round) {
     return { round, n: 0, teamA: 'A팀', teamB: 'B팀', claim: {}, commit: {}, reveal: {}, pend: {},
       res: null, roll: null, side: null, rpsShown: false, rolling: false, rolled: false, tieQueued: false, sent: {},
@@ -331,7 +358,7 @@
   window.addEventListener('hashchange', enter);
 
   function join(r) {
-    room = r; base = ROOT + r + '/'; meta = null; adm = null; myTeam = null; people = {}; H = []; S = fresh(null); buffered = [];
+    room = r; base = ROOT + r + '/'; meta = null; adm = null; myTeam = null; people = {}; H = []; S = fresh(null); buffered = []; metaWait = [];
     loadChat(); renderHistory();
     $('lobby').classList.add('hidden'); $('room').classList.remove('hidden');
     $('rmCode').textContent = r.toUpperCase();
@@ -345,17 +372,15 @@
   }
 
   // ---------- 연결 ----------
-  function connect(i) {
+  function connect() {
     if (!window.mqtt) { setConn('연결 실패', true); return; }
     const presTopic = base + 'p/' + cid;
-    const c = window.mqtt.connect(BROKERS[i % BROKERS.length], {
-      clientId: 'vs_' + cid + '_' + hex(2), clean: true, connectTimeout: 6000, reconnectPeriod: 3000, keepalive: 20,
-      will: { topic: presTopic, payload: '', qos: 1, retain: true } // 창 닫으면 참여자 목록에서 빠짐
+    const c = muxConnect('vs_' + cid + '_', {
+      keepalive: 20, will: { topic: presTopic, payload: '', qos: 1, retain: true } // 창 닫으면 참여자 목록에서 빠짐
     });
     client = c;
-    let ok = false;
     c.on('connect', async () => {
-      ok = true; setConn('● 연결됨', false);
+      setConn('● 연결됨', false);
       c.subscribe(base + '#', { qos: 1 });
       announce();
       if (pendingCreate) {
@@ -369,7 +394,6 @@
     c.on('offline', () => setConn('연결 끊김', true));
     c.on('error', () => {});
     c.on('message', (t, b) => { if (client === c) queue(t, b); });
-    setTimeout(() => { if (!ok && client === c && i + 1 < BROKERS.length) { try { c.end(true); } catch {} connect(i + 1); } }, 7000);
   }
   function setConn(t, bad) { const el = $('rmConn'); el.textContent = t; el.classList.toggle('bad', !!bad); }
   const pub = (sub, obj) => client && client.publish(base + sub, JSON.stringify(obj), { qos: 1, retain: true });
@@ -393,7 +417,7 @@
     const raw = buf.toString();
     if (path[0] === 'p') { // 참여자
       if (!raw) delete people[path[1]];
-      else { try { people[path[1]] = JSON.parse(raw); } catch {} }
+      else { try { people[path[1]] = { ...JSON.parse(raw), _rx: Date.now() }; } catch {} } // _rx: 받은 시각(내 시계) · 25초마다 갱신
       return renderPeople();
     }
     let d; try { d = JSON.parse(raw); } catch { return; }
@@ -407,8 +431,13 @@
       const wasAdm = isAdmin();
       meta = d; await refreshAuth(); buildStrip(); await tryClaim();
       if (isAdmin() !== wasAdm) announce();
-      fillAdmin(); render(); return;
+      fillAdmin(); render();
+      const w = metaWait; metaWait = [];
+      for (const [t, b] of w) await onMsg(t, b);
+      return;
     }
+    // 브로커는 저장된 메시지를 순서 없이 돌려줌: 방 정보(meta)보다 먼저 온 팀장 입장·대리 진행은 검증할 수 없으니 meta 뒤로 미룸
+    if (!meta) { if (metaWait.length < 400) metaWait.push([topic, buf]); return; }
     if (path[0] === 'round') {
       if (!d.id || d.id === S.round) return;
       S = fresh(d.id); S.n = d.n || 1; S.teamA = d.teamA || 'A팀'; S.teamB = d.teamB || 'B팀'; S.tie = !!d.tie;
@@ -424,7 +453,8 @@
     if (kind === 'claim' && SIDES.includes(side)) {
       if (!meta || (await sha(d.p || '')) !== meta['h' + side]) return;
       const cur = S.claim[side];
-      if (!cur || d.t < cur.t || cur.cid === d.cid) S.claim[side] = d;
+      // 가장 늦은 입장이 팀장 자리를 가짐 → 팀장이 탭을 닫고 새 탭·다른 기기로 들어와도 이어서 진행 (순서와 무관하게 모두 같은 결과)
+      if (!cur || d.t > cur.t || cur.cid === d.cid) S.claim[side] = d;
     } else if (['commit', 'reveal', 'name'].includes(kind) && SIDES.includes(side)) {
       if (kind === 'name' && d.adm) d.admOk = await verifyAdm(d);
       (S.pend[side] = S.pend[side] || {})[kind] = d;
@@ -476,7 +506,7 @@
         rem.splice(i, 1);
         if (st.a === 'pick') games[st.g] = { map: d.m, by: st.s };
       }
-      veto.push({ ...st, m: d.m, v: d.v, t: d.t || 0, auto: !!d.auto, adm: !!d.admOk });
+      veto.push({ ...st, m: d.m, v: d.v, t: d.t || 0, auto: !!d.auto, adm: !!d.admOk, cid: d.cid });
     }
     // 다음 차례가 결정전 진영 선택이면 남은 맵을 결정전으로 표시
     const nx = S.steps[veto.length];
@@ -512,7 +542,11 @@
     render();
   });
   // 팀장 본인 차례면 팀장으로, 아니면 관리자가 대신 (관리자 대리 진행)
-  const actAs = s => mySide() === s ? 'cap' : (!mySide() && isAdmin()) ? 'adm' : null;
+  // 관리자가 한쪽 팀장을 겸하면 상대 팀은 그 팀장이 없거나 나갔을 때만 대신 진행 (공정성)
+  // 나감 신호를 놓쳐도: 25초마다 오는 접속 신호가 70초 넘게 없으면 나간 것으로 봄
+  const capOn = s => { const p = S.claim[s] && people[S.claim[s].cid]; return !!p && Date.now() - (p._rx || 0) < 70000; };
+  setInterval(() => { if (room && isAdmin() && mySide()) render(); }, 5000); // 상대 팀장이 나가면 대리 버튼이 저절로 열리게
+  const actAs = s => mySide() === s ? 'cap' : (isAdmin() && (!mySide() || !capOn(s))) ? 'adm' : null;
   $('rollBtn').onclick = () => {
     if (!S.res || !actAs(S.res.loser) || S.roll || S.sent.roll) return;
     S.sent.roll = true; $('rollBtn').disabled = true;
@@ -575,7 +609,7 @@
     if (now < reactCoolUntil) return;
     if (!allow('me_r', 4, 10000)) { coolReacts(Math.max(REACT_CD, 10000 - (now - buckets.me_r[0])), '잠시 후 다시 시도해 주세요'); return; }
     coolReacts(REACT_CD);
-    client.publish(base + 'r', JSON.stringify({ e: b.dataset.e, n: nick, cid }), { qos: 0 });
+    client.publish(base + 'r', JSON.stringify({ e: b.dataset.e, n: nick, cid, t: now }), { qos: 0 }); // t: 같은 반응 연속도 중복 제거에 안 걸리게
   };
   function coolReacts(ms, label) {
     reactCoolUntil = Date.now() + ms;
@@ -790,10 +824,11 @@
       if (S.round !== round || S.res) return;
       if (diff === 0) {
         $('rpsMsg').innerHTML = '🤝 무승부 · 재경기';
-        // A팀장 브라우저가 새 판을 염 (한 명만 열어야 중복이 안 생김)
-        if (me === 'A' && !S.tieQueued) {
+        // A팀장 브라우저가 새 판을 염 (한 명만 열어야 중복이 안 생김) · A가 나갔으면 B팀장, 둘 다 없으면 관리자가 늦게 이어 엶
+        const delay = me === 'A' ? 1600 : me === 'B' ? 5000 : isAdmin() ? 8000 : 0;
+        if (delay && !S.tieQueued) {
           S.tieQueued = true;
-          setTimeout(() => { if (S.round === round) pub('round', { id: hex(4), n: S.n, tie: true, teamA: S.teamA, teamB: S.teamB, ...(S.pool ? { pool: S.pool } : {}) }); }, 1600);
+          setTimeout(() => { if (S.round === round && !S.res) pub('round', { id: hex(4), n: S.n, tie: true, teamA: S.teamA, teamB: S.teamB, ...(S.pool ? { pool: S.pool } : {}) }); }, delay);
         }
         render(); return;
       }
@@ -821,8 +856,8 @@
   function maybeRecord() {
     if (!matchDone() || S.sent.hist) return;
     let writer;
-    if (isBan()) { const l = S.veto[S.veto.length - 1]; writer = l.adm ? isAdmin() && !mySide() : mySide() === l.s; }
-    else writer = S.side.admOk ? isAdmin() && !mySide() : mySide() === sidePicker();
+    // 마지막 행동을 보낸 브라우저(cid)가 기록 · 관리자가 팀장을 겸해도 한 곳만 씀
+    writer = (isBan() ? S.veto[S.veto.length - 1].cid : S.side.cid) === cid;
     if (!writer) return;
     S.sent.hist = true;
     let entry;
@@ -1170,7 +1205,8 @@
   // 지금 이 브라우저가 어떤 링크로 들어왔는지 맨 위 띠로 분명하게 보여 준다
   function setMode(me) {
     let k = 'm-view', t = '👀 관전 모드', d = followOn ? '항상 최신 방을 따라가요 · 보기 전용' : '이 방을 보기만 해요';
-    if (me) { k = 'm-cap' + me; t = `🎮 ${me}팀장 모드`; d = '내 차례에 밴·픽을 골라요 · 이 링크는 팀장만 써요'; }
+    if (me && isAdmin()) { k = 'm-cap' + me; t = `🎮 ${me}팀장 + 🛠️ 관리자`; d = `내 팀은 직접 골라요 · ${other(me)}팀장이 없거나 나가면 대신 진행할 수 있어요`; }
+    else if (me) { k = 'm-cap' + me; t = `🎮 ${me}팀장 모드`; d = '내 차례에 밴·픽을 골라요 · 이 링크는 팀장만 써요'; }
     else if (isAdmin()) { k = 'm-admin'; t = '🛠️ 관리자 모드'; d = '진행·링크 관리 화면 · 이 주소는 다른 사람에게 보내지 마세요'; }
     else if (myTeam) { k = 'm-team'; t = `💬 ${myTeam.side}팀원 모드`; d = '팀 채팅을 쓸 수 있어요 · 밴픽은 팀장이 해요'; }
     if (!me && !isAdmin() && hostKey) d += ' · 이 기기는 호스트라 ➕ 방 만들기가 보여요';
