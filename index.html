@@ -57,6 +57,12 @@
   .chip input{margin:0;accent-color:var(--def)}
 
   /* 방 */
+  .mode-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 16px;margin-bottom:16px;border-left:4px solid var(--def);background:#43d9bd14;font-size:13px;color:#c9d3da}
+  .mode-bar b{font-size:13px;letter-spacing:.5px;color:#fff}
+  .mode-bar.m-admin{border-color:#ffd166;background:#ffd1661a}.mode-bar.m-admin b{color:#ffd166}
+  .mode-bar.m-capA{border-color:var(--atk);background:#ff46551a}
+  .mode-bar.m-capB{border-color:var(--def);background:#43d9bd1a}
+  .mode-bar.m-team{border-color:#9aa9b5;background:#9aa9b514}
   .rm-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 16px;margin-bottom:18px}
   .rm-code{font:600 14px var(--display);letter-spacing:2px}
   .rm-code b{color:var(--atk);font-size:20px;margin-left:4px}
@@ -69,6 +75,8 @@
   .rm-links summary::-webkit-details-marker{display:none}
   .rm-links[open] summary{margin-bottom:12px}
   .sum-hint{margin-left:auto;font-size:10px;letter-spacing:1px;color:#6c7d89}
+  .rm-link small{margin-left:8px;padding:0 4px;font-size:11px;line-height:16px;border:1px solid;white-space:nowrap}
+  .lk-own{color:#ffd166;border-color:#ffd16680}.lk-share{color:var(--def);border-color:#43d9bd80}.lk-dm{color:#c9d3da;border-color:#9aa9b580}
   .rm-link{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;font-size:13px}
   .rm-link .btn{width:auto;margin:0;min-height:34px;padding:6px 14px;flex:none}
   .layout{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:20px;align-items:start}
@@ -455,6 +463,7 @@
 
   <!-- 방 -->
   <section class="panel hidden" id="room">
+    <div class="mode-bar m-view" id="modeBar"><b id="modeTitle">👀 관전 모드</b><span id="modeDesc">보기 전용 화면이에요</span></div>
     <div class="rm-head">
       <span class="rm-code">ROOM<b id="rmCode"></b></span>
       <span id="rmConn" class="rm-conn">연결 중…</span>
@@ -467,13 +476,13 @@
       <div class="adm-grid">
         <div class="adm-col">
           <p class="adm-h">링크 공유</p>
-          <div class="rm-link"><span>🛠️ 관리자 (내 다른 기기에서 접속할 때)</span><button class="btn ghost" data-copy="adm">복사</button></div>
-          <div class="rm-link"><span>👀 관전 (채널)</span><button class="btn ghost" data-copy="view">복사</button></div>
-          <div class="rm-link" id="globalViewLink"><span>📌 고정 관전 (기본 주소 · 공용 최신 방)</span><button class="btn ghost" data-copy="live">복사</button></div>
-          <div class="rm-link"><span>🔴 A팀장 (DM)</span><button class="btn ghost" data-copy="A">복사</button></div>
-          <div class="rm-link"><span>🔵 B팀장 (DM)</span><button class="btn ghost" data-copy="B">복사</button></div>
-          <div class="rm-link"><span>💬 A팀원 채팅</span><button class="btn ghost" data-copy="tA">복사</button></div>
-          <div class="rm-link"><span>💬 B팀원 채팅</span><button class="btn ghost" data-copy="tB">복사</button></div>
+          <div class="rm-link"><span>🛠️ 관리자 <small class="lk-own">나만 · 다른 사람에게 보내지 마세요</small></span><button class="btn ghost" data-copy="adm">복사</button></div>
+          <div class="rm-link"><span>👀 관전 <small class="lk-share">채널에 공유 · 이 방만</small></span><button class="btn ghost" data-copy="view">복사</button></div>
+          <div class="rm-link" id="globalViewLink"><span>📌 고정 관전 <small class="lk-share">채널에 고정 · 항상 최신 방</small></span><button class="btn ghost" data-copy="live">복사</button></div>
+          <div class="rm-link"><span>🔴 A팀장 <small class="lk-dm">A팀장에게만 DM</small></span><button class="btn ghost" data-copy="A">복사</button></div>
+          <div class="rm-link"><span>🔵 B팀장 <small class="lk-dm">B팀장에게만 DM</small></span><button class="btn ghost" data-copy="B">복사</button></div>
+          <div class="rm-link"><span>💬 A팀원 채팅 <small class="lk-dm">A팀에게만</small></span><button class="btn ghost" data-copy="tA">복사</button></div>
+          <div class="rm-link"><span>💬 B팀원 채팅 <small class="lk-dm">B팀에게만</small></span><button class="btn ghost" data-copy="tB">복사</button></div>
         </div>
         <div class="adm-col">
           <p class="adm-h">진행</p>
@@ -621,6 +630,6 @@
   <footer><span>팬 제작 · Riot Games와 관련 없음</span><span>실시간: 공개 MQTT</span></footer>
 </div>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

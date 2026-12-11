@@ -307,9 +307,10 @@
       startFollow();
       if (!room) {
         $('lobby').classList.add('hidden'); $('room').classList.remove('hidden');
-        $('rmCode').textContent = '…'; $('rpsMsg').textContent = hostMode ? '방 불러오는 중…' : '방이 열리기를 기다리는 중이에요 · 방이 열리면 자동으로 입장해요';
-        $('myRole').textContent = hostMode ? '🛠️ 호스트' : '📌 최신 방 자동 관전';
-        if (hostMode) setTimeout(() => { if (hostMode && !room) { $('lobby').classList.remove('hidden'); $('room').classList.add('hidden'); } }, 4000);
+        $('rmCode').textContent = '…';
+        $('rpsMsg').textContent = '방이 열리기를 기다리는 중이에요 · 방이 열리면 자동으로 입장해요' + (hostMode ? ' · 새 방은 위 ➕ 방 만들기로 만들어요' : '');
+        $('myRole').textContent = '📌 최신 방 자동 관전';
+        setMode();
       }
       return;
     }
@@ -1152,6 +1153,7 @@
     else if (myTeam) role = `${myTeam.side}팀원 · 팀 채팅 가능`;
     else role = followOn ? '📌 최신 방 자동 관전 중' : '👀 관전 중';
     $('myRole').textContent = role;
+    setMode(me);
     $('globalViewLink').classList.toggle('hidden', !hostMode);
     $('admProg').classList.toggle('hidden', !isAdmin());
     if (isAdmin()) {
@@ -1164,6 +1166,16 @@
 
   // ---------- 관전자 중계 화면 (VCT 중계 느낌): 팀장·팀원·관리자 화면은 그대로 ----------
   const isViewer = () => !!room && !mySide() && !myCap && !isAdmin() && !myTeam;
+  // 지금 이 브라우저가 어떤 링크로 들어왔는지 맨 위 띠로 분명하게 보여 준다
+  function setMode(me) {
+    let k = 'm-view', t = '👀 관전 모드', d = followOn ? '항상 최신 방을 따라가요 · 보기 전용' : '이 방을 보기만 해요';
+    if (me) { k = 'm-cap' + me; t = `🎮 ${me}팀장 모드`; d = '내 차례에 밴·픽을 골라요 · 이 링크는 팀장만 써요'; }
+    else if (isAdmin()) { k = 'm-admin'; t = '🛠️ 관리자 모드'; d = '진행·링크 관리 화면 · 이 주소는 다른 사람에게 보내지 마세요'; }
+    else if (myTeam) { k = 'm-team'; t = `💬 ${myTeam.side}팀원 모드`; d = '팀 채팅을 쓸 수 있어요 · 밴픽은 팀장이 해요'; }
+    if (!me && !isAdmin() && hostKey) d += ' · 이 기기는 호스트라 ➕ 방 만들기가 보여요';
+    $('modeBar').className = 'mode-bar ' + k;
+    $('modeTitle').textContent = t; $('modeDesc').textContent = d;
+  }
   function castClock() {
     const el = $('cClock'), st = curStep();
     if (!el) return;
